@@ -1211,26 +1211,8 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-test",
  "web-sys",
- "xrust 1.3.0",
+ "xrust",
  "xrust-md",
-]
-
-[[package]]
-name = "xrust"
-version = "1.3.0"
-dependencies = [
- "chrono",
- "english-numbers",
- "formato",
- "hexdump",
- "italian_numbers",
- "lexers",
- "pkg-version",
- "regex",
- "rust_decimal",
- "rust_decimal_macros",
- "unicode-segmentation",
- "url",
 ]
 
 [[package]]
@@ -1256,8 +1238,10 @@ dependencies = [
 [[package]]
 name = "xrust-md"
 version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c242950cd81f31483ab8b3ca9afd44c5743e475c569c1cddc6bf0ef4a3a29763"
 dependencies = [
- "xrust 1.3.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "xrust",
 ]
 
 [[package]]
