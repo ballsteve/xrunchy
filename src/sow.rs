@@ -14,6 +14,13 @@ use xrust::value::Value;
 use xrust::xdmerror::{Error, ErrorKind};
 use xrust::xmldecl::{DTD, XMLDecl};
 
+// A macro to provide `println!(..)`-style syntax for `console.log` logging.
+/*macro_rules! log {
+    ( $( $t:tt )* ) => {
+        web_sys::console::log_1(&format!( $( $t )* ).into());
+    }
+}*/
+
 #[derive(Debug, Clone)]
 pub enum SmiteOrWeb {
     Smite(SmiteNode),
@@ -81,6 +88,12 @@ impl Node for SmiteOrWeb {
         match self {
             SmiteOrWeb::Smite(n) => n.to_json(),
             SmiteOrWeb::Web(n) => n.to_json(),
+        }
+    }
+    fn is_attached(&self) -> bool {
+        match self {
+            SmiteOrWeb::Smite(n) => n.is_attached(),
+            SmiteOrWeb::Web(n) => n.is_attached(),
         }
     }
     fn is_same(&self, other: &Self) -> bool {
@@ -233,10 +246,17 @@ impl Node for SmiteOrWeb {
         match (self, n) {
             (SmiteOrWeb::Smite(t), SmiteOrWeb::Smite(m)) => t.push(m),
             (SmiteOrWeb::Web(t), SmiteOrWeb::Web(m)) => t.push(m),
-            _ => Err(Error::new(
+            (SmiteOrWeb::Smite(_t), SmiteOrWeb::Web(_m)) => Err(Error::new(
                 ErrorKind::MixedTypes,
-                "unable to mix Smite and Web nodes",
+                "unable to push Web node to a Smite tree",
             )),
+            (SmiteOrWeb::Web(t), SmiteOrWeb::Smite(m)) => {
+                let _ = smite_to_web(m, t.clone()).map_or(Ok(()), |w| t.push(w));
+                Ok(())
+            } /*Err(Error::new(
+                  ErrorKind::MixedTypes,
+                  "unable to push Smite node to a Web tree",
+              )),*/
         }
     }
     fn pop(&mut self) -> Result<(), Error> {
@@ -332,6 +352,34 @@ impl Node for SmiteOrWeb {
             SmiteOrWeb::Smite(n) => n.validate(sch),
             SmiteOrWeb::Web(n) => n.validate(sch),
         }
+    }
+}
+
+// Like deep-copy, but from one tree implementation to the other
+fn smite_to_web(sm: SmiteNode, w: WebNode) -> Option<WebNode> {
+    match sm.node_type() {
+        NodeType::Document => Some(WebNode::new_document()),
+        NodeType::Element => {
+            let mut new = w.new_element(sm.name()).expect("unable to create element");
+            sm.attribute_iter().for_each(|a| {
+                let att = w
+                    .new_attribute(a.name(), a.value())
+                    .expect("unable to create attribute");
+                new.add_attribute(att).expect("unable to add attribute");
+            });
+            sm.child_iter().for_each(|c| {
+                if let Some(child) = smite_to_web(c, w.clone()) {
+                    new.push(child).expect("unable to add node")
+                }
+            });
+            Some(new)
+        }
+        NodeType::Text => Some(w.new_text(sm.value()).expect("unable to create text node")),
+        NodeType::Comment => Some(
+            w.new_comment(sm.value())
+                .expect("unable to create comment node"),
+        ),
+        _ => None,
     }
 }
 

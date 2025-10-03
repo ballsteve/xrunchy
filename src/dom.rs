@@ -115,6 +115,9 @@ impl ItemNode for WebNode {
             _ => false,
         }
     }
+    fn is_attached(&self) -> bool {
+        true
+    }
     fn document_order(&self) -> Vec<usize> {
         vec![0 as usize]
     }
@@ -197,22 +200,16 @@ impl ItemNode for WebNode {
     fn get_canonical(&self) -> Result<Self, Error> {
         Err(Error::new(
             ErrorKind::NotImplemented,
-            String::from("not implemented"),
+            String::from("get_canonical not implemented"),
         ))
     }
     fn new_element(&self, qn: Rc<QualifiedName>) -> Result<Self, Error> {
         match self {
-            WebNode::Document(d) => {
-                log!("make new element \"{}\"", qn.to_string());
-                Ok(WebNode::Node(create_element(d.clone(), qn)?))
-            }
-            WebNode::Node(n) => {
-                log!("making new element \"{}\"", qn.to_string());
-                Ok(WebNode::Node(create_element(
-                    n.owner_document().unwrap(),
-                    qn,
-                )?))
-            }
+            WebNode::Document(d) => Ok(WebNode::Node(create_element(d.clone(), qn)?)),
+            WebNode::Node(n) => Ok(WebNode::Node(create_element(
+                n.owner_document().unwrap(),
+                qn,
+            )?)),
             WebNode::Namespace(_, _) => Err(Error::new(
                 ErrorKind::TypeError,
                 String::from("unable to create element based on namespace"),
@@ -224,7 +221,6 @@ impl ItemNode for WebNode {
         }
     }
     fn new_text(&self, v: Rc<Value>) -> Result<Self, Error> {
-        log!("making new text \"{}\"", v.to_string());
         match self {
             WebNode::Document(d) => Ok(WebNode::Node(
                 d.create_text_node(v.to_string().as_str()).into(),
@@ -246,11 +242,6 @@ impl ItemNode for WebNode {
         }
     }
     fn new_attribute(&self, qn: Rc<QualifiedName>, v: Rc<Value>) -> Result<Self, Error> {
-        log!(
-            "making new attribute \"{}\" value \"{}\"",
-            qn.to_string(),
-            v.to_string()
-        );
         let at = match self {
             WebNode::Document(d) => create_attribute(d.clone(), qn)?,
             WebNode::Node(n) => create_attribute(n.owner_document().unwrap(), qn)?,
@@ -260,22 +251,30 @@ impl ItemNode for WebNode {
         Ok(WebNode::Node(at.into()))
     }
     fn new_comment(&self, _: Rc<Value>) -> Result<Self, Error> {
-        Err(Error::new(ErrorKind::NotImplemented, "not implemented"))
+        Err(Error::new(
+            ErrorKind::NotImplemented,
+            "new_comment not implemented",
+        ))
     }
     fn new_processing_instruction(
         &self,
         _: Rc<QualifiedName>,
         _: Rc<Value>,
     ) -> Result<Self, Error> {
-        Err(Error::new(ErrorKind::NotImplemented, "not implemented"))
+        Err(Error::new(
+            ErrorKind::NotImplemented,
+            "new_p_i not implemented",
+        ))
     }
     fn new_namespace(&self, _ns: Rc<Value>, _prefix: Option<Rc<Value>>) -> Result<Self, Error> {
-        Err(Error::new(ErrorKind::NotImplemented, "not implemented"))
+        Err(Error::new(
+            ErrorKind::NotImplemented,
+            "new_ns not implemented",
+        ))
     }
     fn push(&mut self, n: Self) -> Result<(), Error> {
         match (self, n.clone()) {
             (WebNode::Document(d), WebNode::Document(_)) => {
-                log!("push: doc,doc");
                 // Move each child of the source document
                 n.child_iter().for_each(|s| {
                     if let WebNode::Node(t) = s {
@@ -287,7 +286,6 @@ impl ItemNode for WebNode {
                 Ok(())
             }
             (WebNode::Document(d), WebNode::Node(s)) => {
-                log!("push: doc,node");
                 d.append_with_node_1(&s).map(|_| ()).map_err(|e| {
                     Error::new(
                         ErrorKind::Unknown,
@@ -297,7 +295,6 @@ impl ItemNode for WebNode {
                 })
             }
             (WebNode::Node(p), WebNode::Document(_)) => {
-                log!("push: node,doc");
                 // Move each child of the source document
                 n.child_iter().for_each(|s| {
                     if let WebNode::Node(t) = s {
@@ -308,16 +305,13 @@ impl ItemNode for WebNode {
                 });
                 Ok(())
             }
-            (WebNode::Node(p), WebNode::Node(s)) => {
-                log!("push: node ({}),node({})", p.node_type(), s.node_type());
-                p.append_child(&s).map(|_| ()).map_err(|e| {
-                    Error::new(
-                        ErrorKind::Unknown,
-                        e.as_string()
-                            .map_or(String::from("unspecified JavaScript error"), |s| s),
-                    )
-                })
-            }
+            (WebNode::Node(p), WebNode::Node(s)) => p.append_child(&s).map(|_| ()).map_err(|e| {
+                Error::new(
+                    ErrorKind::Unknown,
+                    e.as_string()
+                        .map_or(String::from("unspecified JavaScript error"), |s| s),
+                )
+            }),
             _ => Err(Error::new(
                 ErrorKind::TypeError,
                 "unable to push to namespace".to_string(),
@@ -336,11 +330,6 @@ impl ItemNode for WebNode {
                         String::from("unable to find parent"),
                     ));
                 }
-                log!(
-                    "removing {} from parent {}",
-                    n.node_name(),
-                    parent.node_name()
-                );
                 parent.remove_child(&n).map_err(|e| {
                     Error::new(
                         ErrorKind::Unknown,
@@ -359,7 +348,7 @@ impl ItemNode for WebNode {
     fn insert_before(&mut self, _: Self) -> Result<(), Error> {
         Err(Error::new(
             ErrorKind::NotImplemented,
-            String::from("not implemented"),
+            String::from("insert_before not implemented"),
         ))
     }
     fn add_attribute(&self, at: Self) -> Result<(), Error> {
@@ -369,11 +358,6 @@ impl ItemNode for WebNode {
                 Ok(e) => match at {
                     WebNode::Node(ref a) => match JsCast::dyn_into::<Attr>(a.clone()) {
                         Ok(b) => {
-                            log!(
-                                "adding attribute \"{}\" to element \"{}\"",
-                                at.name().to_string(),
-                                self.name().to_string()
-                            );
                             if let Err(e) = e.set_attribute_node(&b) {
                                 log!("unable to add attribute");
                                 log!("{}", e.as_string().map_or("no info".to_string(), |s| s));
@@ -406,19 +390,68 @@ impl ItemNode for WebNode {
         }
     }
     fn add_namespace(&self, _ns: Self) -> Result<(), Error> {
-        Err(Error::new(ErrorKind::NotImplemented, "not implemented"))
+        Err(Error::new(
+            ErrorKind::NotImplemented,
+            "add_namespace not implemented",
+        ))
     }
     fn shallow_copy(&self) -> Result<Self, Error> {
-        Err(Error::new(ErrorKind::NotImplemented, "not implemented"))
+        match self {
+            WebNode::Document(_) => Ok(WebNode::Document(
+                Document::new().expect("unable to create Document"),
+            )),
+            WebNode::Node(n) => {
+                match n.node_type() {
+                    1 => self.new_element(self.name()),
+                    2 => self.new_attribute(self.name(), self.value()),
+                    3 => self.new_text(self.value()),
+                    4 => self.new_text(self.value()), // CDATA Section
+                    7 => self.new_processing_instruction(self.name(), self.value()),
+                    8 => self.new_comment(self.value()),
+                    9 => Ok(WebNode::Document(
+                        Document::new().expect("unable to create Document"),
+                    )),
+                    10 => Ok(WebNode::Document(
+                        Document::new().expect("unable to create Document"),
+                    )), // Document type
+                    11 => Ok(WebNode::Document(
+                        Document::new().expect("unable to create Document"),
+                    )), // Document fragment
+                    _ => Err(Error::new(
+                        ErrorKind::NotImplemented,
+                        "shallow_copy not implemented for unknown node type",
+                    )),
+                }
+            }
+            WebNode::Event(_e) => Err(Error::new(
+                ErrorKind::NotImplemented,
+                "shallow_copy not implemented for events",
+            )),
+            WebNode::Namespace(prefix, nsuri) => {
+                Ok(WebNode::Namespace(prefix.clone(), nsuri.clone()))
+            }
+        }
     }
     fn deep_copy(&self) -> Result<Self, Error> {
-        Err(Error::new(ErrorKind::NotImplemented, "not implemented"))
+        let mut new = self.shallow_copy()?;
+        self.attribute_iter().try_for_each(|a| {
+            new.add_attribute(a.deep_copy()?)?;
+            Ok(())
+        })?;
+        self.child_iter().try_for_each(|c| {
+            new.push(c.deep_copy()?)?;
+            Ok(())
+        })?;
+        Ok(new)
     }
     fn xmldecl(&self) -> XMLDecl {
         XMLDeclBuilder::new().build()
     }
     fn set_xmldecl(&mut self, _: XMLDecl) -> Result<(), Error> {
-        Err(Error::new(ErrorKind::NotImplemented, "not implemented"))
+        Err(Error::new(
+            ErrorKind::NotImplemented,
+            "set_xmldecl not implemented",
+        ))
     }
     fn is_id(&self) -> bool {
         false
@@ -430,7 +463,10 @@ impl ItemNode for WebNode {
         None
     }
     fn set_dtd(&self, _: xrust::xmldecl::DTD) -> Result<(), Error> {
-        Err(Error::new(ErrorKind::NotImplemented, "not implemented"))
+        Err(Error::new(
+            ErrorKind::NotImplemented,
+            "set_dtd not implemented",
+        ))
     }
     fn validate(
         &self,
@@ -540,7 +576,7 @@ pub struct Namespaces {
     cur_element: WebNode,
     ancestor_it: Box<dyn Iterator<Item = WebNode>>,
     att_it: Option<Box<dyn Iterator<Item = WebNode>>>,
-    att_idx: Option<u32>,
+    //att_idx: Option<u32>,
 }
 impl Namespaces {
     pub fn new(wn: &WebNode) -> Self {
@@ -550,14 +586,14 @@ impl Namespaces {
                 cur_element: wn.clone(),
                 ancestor_it: wn.clone().ancestor_iter(),
                 att_it: None,
-                att_idx: None,
+                //att_idx: None,
             },
             _ => Namespaces {
                 //in_scope: vec![],
                 cur_element: wn.clone().parent().unwrap(),
                 ancestor_it: wn.clone().parent().unwrap().ancestor_iter(),
                 att_it: None,
-                att_idx: None,
+                //att_idx: None,
             },
         }
     }

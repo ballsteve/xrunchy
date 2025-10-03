@@ -12,8 +12,10 @@ default = ["console_error_panic_hook"]
 
 [dependencies]
 wasm-bindgen = "0.2.92"
-xrust = "1.2.5"
-xrust-md = "0.1.1"
+#xrust = "1.2.5"
+xrust = { path = "../xrust" }
+#xrust-md = "0.1.1"
+xrust-md = { path = "../xrust-md" }
 #qualname = "0.1.0"
 
 # The `console_error_panic_hook` crate provides better debugging of panics by
