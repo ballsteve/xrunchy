@@ -4,9 +4,6 @@ version = "0.1.0"
 keywords = ["wasm", "xpath", "xslt"]
 categories = ["parser-implementations"]
 description = "Support for using xrust in WASM"
-authors = [
-    "Steve Ball <Steve.Ball@explain.com.au>",
-]
 license = "Apache-2.0"
 edition = "2024"
 authors = ["Steve Ball <Steve.Ball@explain.com.au>"]
