@@ -1,0 +1,50 @@
+[package]
+name = "xrunchy"
+version = "0.1.0"
+edition = "2024"
+authors = ["Steve Ball <Steve.Ball@explain.com.au>"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["console_error_panic_hook"]
+
+[dependencies]
+wasm-bindgen = "0.2.92"
+xrust = "1.3.0"
+#xrust = { path = "../xrust" }
+xrust-md = "0.2"
+#xrust-md = { path = "../xrust-md" }
+#qualname = "0.1.0"
+
+# The `console_error_panic_hook` crate provides better debugging of panics by
+# logging them with `console.error`. This is great for development, but requires
+# all the `std::fmt` and `std::panicking` infrastructure, so isn't great for
+# code size when deploying.
+console_error_panic_hook = { version = "0.1.7", optional = true }
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3.34"
+
+[dependencies.web-sys]
+version = "0.3.77"
+features = [
+    "console",
+    "Window",
+    "Document",
+    "Node",
+    "NodeList",
+    "Element",
+    "HtmlElement",
+    "NamedNodeMap",
+    "Attr",
+    "Text",
+    "Event",
+    "EventTarget",
+    "MouseEvent",
+]
+
+[profile.release]
+# Tell `rustc` to optimize for small code size.
+opt-level = "s"
